@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>සිතියම් පොත – ස්ථාන තොරතුරු</title>
+<style>
+:root{--bg:#f3f6f4;--ink:#1c2b27;--mut:#5d6f69;--line:#cfdad5;--acc:#1f6b5a;--warn:#a4452c;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans Sinhala","Iskoola Pota",system-ui,sans-serif}
+header{padding:20px 16px;border-bottom:3px solid var(--acc);background:var(--card)}
+header h1{margin:0;font-size:1.4rem}
+header p{margin:4px 0 0;color:var(--mut);font-size:.92rem}
+main{max-width:1000px;margin:0 auto;padding:16px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){main{grid-template-columns:340px minmax(0,1fr)}}
+h2{font-size:1.05rem;margin:14px 0 6px}
+input,textarea,button{font:inherit}
+input,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:#fff}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+label{display:block;margin-top:10px;font-weight:600;font-size:.92rem}
+button{cursor:pointer;border:1px solid var(--acc);background:var(--acc);color:#fff;padding:8px 14px;border-radius:6px}
+button.ghost{background:#fff;color:var(--acc)}
+button.danger{background:#fff;color:var(--warn);border-color:var(--warn)}
+.list{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+.place{display:block;width:100%;text-align:left;background:none;color:var(--ink);border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 12px}
+.place:hover,.place.on{background:#e3f0ec}
+.place small{display:block;color:var(--mut)}
+.badge{float:right;background:var(--acc);color:#fff;border-radius:10px;padding:0 8px;font-size:.8rem}
+.empty .badge{background:var(--mut)}
+.entry{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:6px;padding:10px 14px;margin:10px 0;white-space:pre-wrap}
+.entry .who{color:var(--mut);font-size:.88rem;margin-top:6px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 16px 16px}
+#msg{margin-top:10px;font-weight:600}
+.ok{color:var(--acc)}.err{color:var(--warn)}
+footer{max-width:1000px;margin:0 auto;padding:0 16px 30px;color:var(--mut);font-size:.9rem}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>සිතියම් පොත – ස්ථාන තොරතුරු</h1>
+  <p>ස්ථාන නාමාවලියෙන් ස්ථානයක් තෝරා ඔබේ දායකත්වය ඇතුළත් කරන්න. ඕනෑම ගණනක් ඇතුළත් කළ හැක; කිසිවක් මැකෙන්නේ නැත.</p>
+</header>
+<main>
+  <section>
+    <input id="q" type="search" placeholder="ස්ථානය සොයන්න (සිංහල / தமிழ் / English)" aria-label="ස්ථානය සොයන්න">
+    <h2>දත්ත නැති ස්ථාන (<span id="n0">0</span>)</h2>
+    <div class="list empty" id="l0"></div>
+    <h2>දත්ත ඇතුළත් කළ ස්ථාන (<span id="n1">0</span>)</h2>
+    <div class="list" id="l1"></div>
+  </section>
+  <section class="panel" id="detail" hidden>
+    <h2 id="ptitle"></h2>
+    <div id="entries"></div>
+    <h2 id="ftitle">අලුත් තොරතුරු ඇතුළත් කරන්න</h2>
+    <label for="significance">වැදගත්කම</label>
+    <textarea id="significance" rows="2"></textarea>
+    <label for="details">තොරතුරු *</label>
+    <textarea id="details" rows="6"></textarea>
+    <label for="cname">ඔබේ නම *</label>
+    <input id="cname" autocomplete="name">
+    <label for="inst">පාසල / අධ්‍යාපන ආයතනය *</label>
+    <input id="inst">
+    <label for="desig">තනතුර *</label>
+    <input id="desig">
+    <div class="row">
+      <button id="save">සුරකින්න</button>
+      <button id="cancel" class="ghost" hidden>සංස්කරණය අවලංගු කරන්න</button>
+    </div>
+    <div id="msg" role="status"></div>
+  </section>
+  <section class="panel" id="hint"><p>වම් පස ලැයිස්තුවෙන් ස්ථානයක් තෝරන්න.</p></section>
+</main>
+<footer>
+  <span id="adminbar"><a href="#" id="loginlink">පරිපාලක පිවිසුම</a></span>
+  <form id="loginform" hidden class="row" onsubmit="return false">
+    <input id="em" type="email" placeholder="email" style="max-width:220px" autocomplete="username">
+    <input id="pw" type="password" placeholder="මුරපදය" style="max-width:180px" autocomplete="current-password">
+    <button id="dologin">පිවිසෙන්න</button>
+  </form>
+</footer>
+<script>
+const U='https://jcijglwpkfluyzrltimk.supabase.co';
+const K='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpjaWpnbHdwa2ZsdXl6cmx0aW1rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY4MzU3OTUsImV4cCI6MjA4MjQxMTc5NX0.dvT8OiyVEiYn_DhkMakmSq1Vvr4REDr0kYPnyqCtWHs';
+let tok=null,admin=false,places=[],cur=null,editId=null,rows=[];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function api(path,opt={}){
+  const r=await fetch(U+path,{...opt,headers:{apikey:K,Authorization:'Bearer '+(tok||K),'Content-Type':'application/json',...(opt.headers||{})}});
+  if(!r.ok)throw new Error(await r.text());
+  const t=await r.text();return t?JSON.parse(t):null;
+}
+
+async function loadPlaces(){
+  let all=[],o=0;
+  for(;;){
+    const r=await api(`/rest/v1/slnhh_places?select=id,si,ta,en,entry_count&order=id&limit=1000&offset=${o}`);
+    all=all.concat(r);if(r.length<1000)break;o+=1000;
+  }
+  places=all.sort((a,b)=>a.si.localeCompare(b.si,'si'));
+  renderLists();
+}
+
+function renderLists(){
+  const q=$('q').value.trim().toLowerCase();
+  const m=p=>!q||[p.si,p.ta,p.en].some(x=>(x||'').toLowerCase().includes(q));
+  const btn=p=>`<button class="place${cur&&cur.id===p.id?' on':''}" data-id="${p.id}">${p.entry_count?`<span class="badge">${p.entry_count}</span>`:''}${esc(p.si)}<small>${esc([p.ta,p.en].filter(Boolean).join(' · '))}</small></button>`;
+  const a=places.filter(p=>!p.entry_count&&m(p)),b=places.filter(p=>p.entry_count&&m(p));
+  $('n0').textContent=a.length;$('n1').textContent=b.length;
+  $('l0').innerHTML=a.map(btn).join('')||'<p style="padding:8px 12px;color:var(--mut)">කිසිවක් නැත</p>';
+  $('l1').innerHTML=b.map(btn).join('')||'<p style="padding:8px 12px;color:var(--mut)">කිසිවක් නැත</p>';
+}
+
+async function pick(id){
+  cur=places.find(p=>p.id==id);editId=null;resetForm();
+  $('detail').hidden=false;$('hint').hidden=true;
+  $('ptitle').textContent=[cur.si,cur.ta,cur.en].filter(Boolean).join(' / ');
+  renderLists();await loadEntries();
+  $('detail').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+async function loadEntries(){
+  rows=await api(`/rest/v1/slnhh_entries?select=*&place_id=eq.${cur.id}&order=created_at`);
+  $('entries').innerHTML=rows.length?rows.map(e=>`<div class="entry">${e.significance?`<b>වැදගත්කම:</b> ${esc(e.significance)}\n`:''}${esc(e.details)}<div class="who">${esc(e.contributor_name)} — ${esc(e.institution)}, ${esc(e.designation)} (${new Date(e.created_at).toLocaleDateString('si-LK')})</div>${admin?`<div class="row"><button class="ghost" data-edit="${e.id}">සංස්කරණය</button><button class="danger" data-del="${e.id}">මකන්න</button></div>`:''}</div>`).join(''):'<p style="color:var(--mut)">මෙම ස්ථානය සඳහා තවමත් දත්ත නැත.</p>';
+}
+
+function resetForm(){
+  ['significance','details'].forEach(i=>$(i).value='');
+  $('ftitle').textContent='අලුත් තොරතුරු ඇතුළත් කරන්න';$('cancel').hidden=true;
+}
+function say(t,c){const m=$('msg');m.textContent=t;m.className=c}
+
+$('save').onclick=async()=>{
+  const body={significance:$('significance').value.trim()||null,details:$('details').value.trim(),contributor_name:$('cname').value.trim(),institution:$('inst').value.trim(),designation:$('desig').value.trim()};
+  if(!body.details||!body.contributor_name||!body.institution||!body.designation)return say('* ලකුණු කළ සියලු ක්ෂේත්‍ර පුරවන්න.','err');
+  $('save').disabled=true;
+  try{
+    if(editId){await api(`/rest/v1/slnhh_entries?id=eq.${editId}`,{method:'PATCH',body:JSON.stringify(body),headers:{Prefer:'return=minimal'}});say('යාවත්කාලීන කළා.','ok')}
+    else{await api('/rest/v1/slnhh_entries',{method:'POST',body:JSON.stringify({...body,place_id:cur.id}),headers:{Prefer:'return=minimal'}});say('සුරැකිණි. ස්තූතියි! තවත් ස්ථානයක් තෝරා දිගටම ඇතුළත් කළ හැක.','ok')}
+    editId=null;resetForm();await loadEntries();await loadPlaces();
+  }catch(e){say('සුරැකීමට නොහැකි විය: '+e.message,'err')}
+  $('save').disabled=false;
+};
+
+document.addEventListener('click',async e=>{
+  const p=e.target.closest('.place');if(p)return pick(p.dataset.id);
+  const ed=e.target.closest('[data-edit]');
+  if(ed){const r=rows.find(x=>x.id==ed.dataset.edit);editId=r.id;
+    $('significance').value=r.significance||'';$('details').value=r.details;$('cname').value=r.contributor_name;$('inst').value=r.institution;$('desig').value=r.designation;
+    $('ftitle').textContent='සංස්කරණය (පරිපාලක)';$('cancel').hidden=false;$('ftitle').scrollIntoView({behavior:'smooth'})}
+  const d=e.target.closest('[data-del]');
+  if(d&&confirm('මෙම දත්තය සදහටම මකන්නද?')){
+    try{await api(`/rest/v1/slnhh_entries?id=eq.${d.dataset.del}`,{method:'DELETE',headers:{Prefer:'return=minimal'}});await loadEntries();await loadPlaces()}catch(x){say('මැකීමට නොහැකි විය: '+x.message,'err')}}
+});
+$('cancel').onclick=()=>{editId=null;resetForm()};
+$('q').oninput=renderLists;
+$('loginlink').onclick=e=>{e.preventDefault();$('loginform').hidden=!$('loginform').hidden};
+
+$('dologin').onclick=async()=>{
+  try{
+    const r=await fetch(U+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:K,'Content-Type':'application/json'},body:JSON.stringify({email:$('em').value.trim(),password:$('pw').value})});
+    const j=await r.json();if(!r.ok)throw new Error(j.error_description||j.msg||'පිවිසීම අසාර්ථකයි');
+    tok=j.access_token;
+    admin=(await api('/rest/v1/slnhh_admins?select=user_id')).length>0;
+    if(!admin){tok=null;throw new Error('මෙම ගිණුම පරිපාලක නොවේ')}
+    $('loginform').hidden=true;$('adminbar').textContent='පරිපාලක ලෙස පිවිස ඇත';
+    if(cur)loadEntries();
+  }catch(e){alert(e.message)}
+};
+
+loadPlaces().catch(e=>{$('l0').textContent='ස්ථාන පූරණය කළ නොහැක: '+e.message});
+</script>
+</body>
+</html>
