@@ -31,7 +31,7 @@ button.danger{background:#fff;color:var(--warn);border-color:var(--warn)}
 .entry .who{color:var(--mut);font-size:.88rem;margin-top:6px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 16px 16px}
 #msg{margin-top:10px;font-weight:600}
-.ok{color:var(--acc)}.err{color:var(--warn)}
+h3{margin:16px 0 0;font-size:.98rem}.hint{margin:2px 0;color:var(--mut);font-size:.85rem}.lang{border-top:1px dashed var(--line);padding-top:6px;margin-top:6px}textarea[readonly]{background:#eef3f1;color:var(--mut)}.ok{color:var(--acc)}.err{color:var(--warn)}
 footer{max-width:1000px;margin:0 auto;padding:0 16px 30px;color:var(--mut);font-size:.9rem}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 </style>
@@ -44,25 +44,32 @@ footer{max-width:1000px;margin:0 auto;padding:0 16px 30px;color:var(--mut);font-
 <main>
   <section>
     <input id="q" type="search" placeholder="ස්ථානය සොයන්න (සිංහල / தமிழ் / English)" aria-label="ස්ථානය සොයන්න">
-    <h2>දත්ත නැති ස්ථාන (<span id="n0">0</span>)</h2>
+    <h2>දත්ත නැති ස්ථාන / No data yet (<span id="n0">0</span>)</h2>
     <div class="list empty" id="l0"></div>
-    <h2>දත්ත ඇතුළත් කළ ස්ථාන (<span id="n1">0</span>)</h2>
+    <h2>දත්ත ඇතුළත් කළ ස්ථාන / With data (<span id="n1">0</span>)</h2>
     <div class="list" id="l1"></div>
   </section>
   <section class="panel" id="detail" hidden>
     <h2 id="ptitle"></h2>
     <div id="entries"></div>
-    <h2 id="ftitle">අලුත් තොරතුරු ඇතුළත් කරන්න</h2>
-    <label for="significance">වැදගත්කම</label>
-    <textarea id="significance" rows="2"></textarea>
-    <label for="details">තොරතුරු *</label>
-    <textarea id="details" rows="6"></textarea>
-    <label for="cname">ඔබේ නම *</label>
+    <h2 id="ftitle">අලුත් තොරතුරු ඇතුළත් කරන්න / Add new information</h2>
+    <h3>වැදගත්කම / Significance</h3>
+    <label for="sig_si">සිංහල</label><textarea id="sig_si" rows="2"></textarea>
+    <label for="sig_ta">தமிழ்</label><textarea id="sig_ta" rows="2"></textarea>
+    <label for="sig_en">English</label><textarea id="sig_en" rows="2"></textarea>
+    <h3>තොරතුරු / Details *</h3>
+    <p class="hint">අවම වශයෙන් එක් භාෂාවකින් පුරවන්න. ඉතිරිය පසුව එක් කළ හැක. / Fill at least one language; others can be added later.</p>
+    <label for="det_si">සිංහල</label><textarea id="det_si" rows="5"></textarea>
+    <label for="det_ta">தமிழ்</label><textarea id="det_ta" rows="5"></textarea>
+    <label for="det_en">English</label><textarea id="det_en" rows="5"></textarea>
+    <div id="cfields">
+    <label for="cname">ඔබේ නම / Your name *</label>
     <input id="cname" autocomplete="name">
-    <label for="inst">පාසල / අධ්‍යාපන ආයතනය *</label>
+    <label for="inst">පාසල / අධ්‍යාපන ආයතනය / School or institution *</label>
     <input id="inst">
-    <label for="desig">තනතුර *</label>
+    <label for="desig">තනතුර / Designation *</label>
     <input id="desig">
+    </div>
     <div class="row">
       <button id="save">සුරකින්න</button>
       <button id="cancel" class="ghost" hidden>සංස්කරණය අවලංගු කරන්න</button>
@@ -120,25 +127,44 @@ async function pick(id){
   $('detail').scrollIntoView({behavior:'smooth',block:'start'});
 }
 
+const LG=[['si','සිංහල'],['ta','தமிழ்'],['en','English']];
+const FIELDS=['sig_si','sig_ta','sig_en','det_si','det_ta','det_en'];
+const colOf=f=>(f.startsWith('sig')?'significance_':'details_')+f.slice(4);
+let mode='new';
+
 async function loadEntries(){
   rows=await api(`/rest/v1/slnhh_entries?select=*&place_id=eq.${cur.id}&order=created_at`);
-  $('entries').innerHTML=rows.length?rows.map(e=>`<div class="entry">${e.significance?`<b>වැදගත්කම:</b> ${esc(e.significance)}\n`:''}${esc(e.details)}<div class="who">${esc(e.contributor_name)} — ${esc(e.institution)}, ${esc(e.designation)} (${new Date(e.created_at).toLocaleDateString('si-LK')})</div>${admin?`<div class="row"><button class="ghost" data-edit="${e.id}">සංස්කරණය</button><button class="danger" data-del="${e.id}">මකන්න</button></div>`:''}</div>`).join(''):'<p style="color:var(--mut)">මෙම ස්ථානය සඳහා තවමත් දත්ත නැත.</p>';
+  $('entries').innerHTML=rows.length?rows.map(e=>{
+    const miss=LG.filter(([k])=>!e['details_'+k]);
+    const blocks=LG.map(([k,n])=>(e['significance_'+k]||e['details_'+k])?`<div class="lang"><b>${n}</b>${e['significance_'+k]?`<div><i>වැදගත්කම / Significance:</i> ${esc(e['significance_'+k])}</div>`:''}${e['details_'+k]?`<div>${esc(e['details_'+k])}</div>`:''}</div>`:'').join('');
+    return `<div class="entry">${blocks}<div class="who">${esc(e.contributor_name)} — ${esc(e.institution)}, ${esc(e.designation)} (${new Date(e.created_at).toLocaleDateString('si-LK')})</div><div class="row">${miss.length?`<button class="ghost" data-addlang="${e.id}">ඉතිරි භාෂාවලින් එක් කරන්න / Add other languages (${miss.map(m=>m[1]).join(', ')})</button>`:''}${admin?`<button class="ghost" data-edit="${e.id}">සංස්කරණය</button><button class="danger" data-del="${e.id}">මකන්න</button>`:''}</div></div>`}).join(''):'<p style="color:var(--mut)">මෙම ස්ථානය සඳහා තවමත් දත්ත නැත. / No data yet.</p>';
 }
 
 function resetForm(){
-  ['significance','details'].forEach(i=>$(i).value='');
-  $('ftitle').textContent='අලුත් තොරතුරු ඇතුළත් කරන්න';$('cancel').hidden=true;
+  mode='new';editId=null;
+  FIELDS.forEach(i=>{$(i).value='';$(i).readOnly=false});
+  $('cfields').hidden=false;
+  $('ftitle').textContent='අලුත් තොරතුරු ඇතුළත් කරන්න / Add new information';$('cancel').hidden=true;
 }
 function say(t,c){const m=$('msg');m.textContent=t;m.className=c}
+function fillFrom(r){FIELDS.forEach(f=>{$(f).value=r[colOf(f)]||''})}
 
 $('save').onclick=async()=>{
-  const body={significance:$('significance').value.trim()||null,details:$('details').value.trim(),contributor_name:$('cname').value.trim(),institution:$('inst').value.trim(),designation:$('desig').value.trim()};
-  if(!body.details||!body.contributor_name||!body.institution||!body.designation)return say('* ලකුණු කළ සියලු ක්ෂේත්‍ර පුරවන්න.','err');
+  const v={};FIELDS.forEach(f=>v[f]=$(f).value.trim());
+  if(!v.det_si&&!v.det_ta&&!v.det_en)return say('අවම වශයෙන් එක් භාෂාවකින් තොරතුරු ඇතුළත් කරන්න. / Enter details in at least one language.','err');
+  const body={};FIELDS.forEach(f=>body[colOf(f)]=v[f]||null);
   $('save').disabled=true;
   try{
-    if(editId){await api(`/rest/v1/slnhh_entries?id=eq.${editId}`,{method:'PATCH',body:JSON.stringify(body),headers:{Prefer:'return=minimal'}});say('යාවත්කාලීන කළා.','ok')}
-    else{await api('/rest/v1/slnhh_entries',{method:'POST',body:JSON.stringify({...body,place_id:cur.id}),headers:{Prefer:'return=minimal'}});say('සුරැකිණි. ස්තූතියි! තවත් ස්ථානයක් තෝරා දිගටම ඇතුළත් කළ හැක.','ok')}
-    editId=null;resetForm();await loadEntries();await loadPlaces();
+    if(mode==='add'){
+      await api('/rest/v1/rpc/slnhh_add_languages',{method:'POST',body:JSON.stringify({p_id:editId,p_sig_si:v.sig_si,p_sig_ta:v.sig_ta,p_sig_en:v.sig_en,p_det_si:v.det_si,p_det_ta:v.det_ta,p_det_en:v.det_en})});
+      say('භාෂා එක් කළා. / Languages added.','ok');
+    }else{
+      Object.assign(body,{contributor_name:$('cname').value.trim(),institution:$('inst').value.trim(),designation:$('desig').value.trim()});
+      if(!body.contributor_name||!body.institution||!body.designation)throw new Error('නම, ආයතනය, තනතුර පුරවන්න / Fill name, institution and designation');
+      if(mode==='edit'){await api(`/rest/v1/slnhh_entries?id=eq.${editId}`,{method:'PATCH',body:JSON.stringify(body),headers:{Prefer:'return=minimal'}});say('යාවත්කාලීන කළා. / Updated.','ok')}
+      else{await api('/rest/v1/slnhh_entries',{method:'POST',body:JSON.stringify({...body,place_id:cur.id}),headers:{Prefer:'return=minimal'}});say('සුරැකිණි. ස්තූතියි! / Saved. Thank you!','ok')}
+    }
+    resetForm();await loadEntries();await loadPlaces();
   }catch(e){say('සුරැකීමට නොහැකි විය: '+e.message,'err')}
   $('save').disabled=false;
 };
@@ -146,14 +172,18 @@ $('save').onclick=async()=>{
 document.addEventListener('click',async e=>{
   const p=e.target.closest('.place');if(p)return pick(p.dataset.id);
   const ed=e.target.closest('[data-edit]');
-  if(ed){const r=rows.find(x=>x.id==ed.dataset.edit);editId=r.id;
-    $('significance').value=r.significance||'';$('details').value=r.details;$('cname').value=r.contributor_name;$('inst').value=r.institution;$('desig').value=r.designation;
-    $('ftitle').textContent='සංස්කරණය (පරිපාලක)';$('cancel').hidden=false;$('ftitle').scrollIntoView({behavior:'smooth'})}
+  if(ed){const r=rows.find(x=>x.id==ed.dataset.edit);resetForm();mode='edit';editId=r.id;fillFrom(r);
+    $('cname').value=r.contributor_name;$('inst').value=r.institution;$('desig').value=r.designation;
+    $('ftitle').textContent='සංස්කරණය (පරිපාලක) / Edit (admin)';$('cancel').hidden=false;$('ftitle').scrollIntoView({behavior:'smooth'})}
+  const al=e.target.closest('[data-addlang]');
+  if(al){const r=rows.find(x=>x.id==al.dataset.addlang);resetForm();mode='add';editId=r.id;fillFrom(r);
+    FIELDS.forEach(f=>{if($(f).value)$(f).readOnly=true});$('cfields').hidden=true;
+    $('ftitle').textContent='ඉතිරි භාෂා එක් කරන්න / Add other languages';$('cancel').hidden=false;$('ftitle').scrollIntoView({behavior:'smooth'})}
   const d=e.target.closest('[data-del]');
   if(d&&confirm('මෙම දත්තය සදහටම මකන්නද?')){
     try{await api(`/rest/v1/slnhh_entries?id=eq.${d.dataset.del}`,{method:'DELETE',headers:{Prefer:'return=minimal'}});await loadEntries();await loadPlaces()}catch(x){say('මැකීමට නොහැකි විය: '+x.message,'err')}}
 });
-$('cancel').onclick=()=>{editId=null;resetForm()};
+$('cancel').onclick=resetForm;
 $('q').oninput=renderLists;
 $('loginlink').onclick=e=>{e.preventDefault();$('loginform').hidden=!$('loginform').hidden};
 
